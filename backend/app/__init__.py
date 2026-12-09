@@ -1,0 +1,1 @@
+"""NetGeo FieldOps training application."""
