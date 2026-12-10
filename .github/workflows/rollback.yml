@@ -1,0 +1,50 @@
+name: Rollback staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to restore, e.g. 0.1.12-abc1234. Leave empty to only list the releases on the server."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: Roll back staging
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    steps:
+      - name: Check version format
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9A-Za-z.-]*$ ]] || { echo "Invalid version: $VERSION"; exit 1; }
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Roll back
+        env:
+          TARGET: ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          ssh -i ~/.ssh/deploy_key "$TARGET" bash -s -- "$VERSION" <<'EOF'
+            set -euo pipefail
+            echo "Live now: $(basename "$(readlink -f /opt/fieldops/current)")"
+            echo "Releases on server (newest first):"
+            ls -1t /opt/fieldops/releases
+            [[ -n "${1:-}" ]] || exit 0
+            [[ -d "/opt/fieldops/releases/$1" ]] || { echo "Release $1 is not on the server"; exit 1; }
+            bash "/opt/fieldops/releases/$1/deploy/release.sh" "$1"
+          EOF

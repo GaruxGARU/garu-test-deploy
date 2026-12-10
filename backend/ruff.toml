@@ -1,0 +1,5 @@
+# Lint rules for the CI gate. Selected explicitly so a ruff upgrade cannot
+# silently change what the gate checks (newer ruff versions enable more rules by default).
+[lint]
+select = ["E4", "E7", "E9", "F"]  # syntax errors + pyflakes: undefined names, unused imports, etc.
+ignore = ["E702"]                 # this codebase deliberately uses `a; b` one-liners
