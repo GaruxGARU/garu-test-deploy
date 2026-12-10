@@ -1,0 +1,16 @@
+[Unit]
+Description=FieldOps API
+After=network.target postgresql.service
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/fieldops/current/backend
+# Shared secrets/config stay on the server; release.env (inside each release) sets RELEASE_VERSION.
+EnvironmentFile=/opt/fieldops/shared/backend.env
+EnvironmentFile=/opt/fieldops/current/release.env
+ExecStart=/opt/fieldops/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
